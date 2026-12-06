@@ -160,4 +160,4 @@ public struct PlayerDiagnostics: Equatable, Sendable {
 }
 
 /// This library's release, which diagnostics name.
-public let spinePlayerRelease = "0.1.1"
+public let spinePlayerRelease = "0.1.2"

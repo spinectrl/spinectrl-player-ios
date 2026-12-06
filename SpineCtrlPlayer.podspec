@@ -3,10 +3,10 @@
 #
 #   source 'https://github.com/THEOplayer/cocoapods-specs'
 #   source 'https://cdn.cocoapods.org/'
-#   pod 'SpineCtrlPlayer', :git => 'https://github.com/spinectrl/spinectrl-player-ios.git', :tag => '0.1.1'
+#   pod 'SpineCtrlPlayer', :git => 'https://github.com/spinectrl/spinectrl-player-ios.git', :tag => '0.1.2'
 Pod::Spec.new do |s|
   s.name = 'SpineCtrlPlayer'
-  s.version = '0.1.1'
+  s.version = '0.1.2'
   s.summary = "Spine Media's live-sports player for iOS apps, on THEOplayer."
   s.description = 'Plays Spine Media channels in an iOS app: the same states, commands, settings and words as Spine\'s web player, on THEOplayer iOS.'
   s.homepage = 'https://player-docs.spinectrl.com/native-sdks'
