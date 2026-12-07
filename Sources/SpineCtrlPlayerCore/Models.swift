@@ -144,6 +144,13 @@ public struct PlayerChannel: Equatable, Sendable {
   public let name: String
 }
 
+/// THEOplayer's licences for an app's native players, one per platform, each nil where Spine has
+/// none for it. A native licence names no app, so one serves every app on its platform.
+public struct NativeLicenses: Equatable, Sendable {
+  public let android: String?
+  public let ios: String?
+}
+
 /// The embed's public configuration (`GET /v1/player/config`).
 public struct PlayerConfig: Equatable, Sendable {
   public let channelId: String
@@ -156,7 +163,21 @@ public struct PlayerConfig: Equatable, Sendable {
   /// How the site's players play unless the app says otherwise, as sent: `PlayerSettings` reads it.
   public let playerDefaults: JSONValue?
   public let channels: [PlayerChannel]
+  /// A website's THEOplayer licence; nil for an app, whose native players take `nativeLicenses`.
   public let license: String?
+  /// An app's licences for its native players; nil for a website, and from a server before them.
+  public let nativeLicenses: NativeLicenses?
+
+  /// THEOplayer's licence for this iOS player: the app's own (`app`) where it passes one, else
+  /// iOS's from the config, else the config's `license`, else the app's `fallback` (its
+  /// Info.plist's), read only then. An empty one counts as none.
+  public func iosLicense(app: String?, fallback: () -> String?) -> String? {
+    if let license = [app, nativeLicenses?.ios, license].lazy.compactMap({ $0 }).first(where: { !$0.isEmpty }) {
+      return license
+    }
+    guard let license = fallback(), !license.isEmpty else { return nil }
+    return license
+  }
 }
 
 // MARK: - Reading, once the guards accepted the JSON
@@ -346,11 +367,15 @@ extension PlayerConfig {
       guard let id = value["id"]?.stringValue, let name = value["name"]?.stringValue else { return nil }
       return PlayerChannel(id: id, slug: value["slug"]?.stringValue, name: name)
     }
+    var nativeLicenses: NativeLicenses?
+    if let value = json["nativeLicenses"], value.isRecord {
+      nativeLicenses = NativeLicenses(android: value["android"]?.stringValue, ios: value["ios"]?.stringValue)
+    }
     self.init(
       channelId: channel, channelSlug: json["channelSlug"]?.stringValue, protection: protection,
       revision: revision, now: now, session: session,
       refresh: ConfigRefresh(intervalSeconds: interval, spreadSeconds: spread),
       playerDefaults: json["playerDefaults"], channels: channels,
-      license: json["license"]?.stringValue)
+      license: json["license"]?.stringValue, nativeLicenses: nativeLicenses)
   }
 }

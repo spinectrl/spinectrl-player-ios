@@ -83,7 +83,15 @@ extension PlayerCommand: CustomStringConvertible, CustomDebugStringConvertible, 
 
 extension PlayerConfig: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
   public var description: String {
-    "PlayerConfig(channelId: \(channelId), protection: \(protection.rawValue), revision: \(revision), now: \(now.tag), session: \(session.map(String.init(describing:)) ?? "nil"), license: \(license == nil ? "nil" : redacted))"
+    "PlayerConfig(channelId: \(channelId), protection: \(protection.rawValue), revision: \(revision), now: \(now.tag), session: \(session.map(String.init(describing:)) ?? "nil"), license: \(license == nil ? "nil" : redacted), nativeLicenses: \(nativeLicenses.map(String.init(describing:)) ?? "nil"))"
+  }
+  public var debugDescription: String { description }
+  public var customMirror: Mirror { Mirror(self, children: ["redacted": description]) }
+}
+
+extension NativeLicenses: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+  public var description: String {
+    "NativeLicenses(android: \(android == nil ? "nil" : redacted), ios: \(ios == nil ? "nil" : redacted))"
   }
   public var debugDescription: String { description }
   public var customMirror: Mirror { Mirror(self, children: ["redacted": description]) }

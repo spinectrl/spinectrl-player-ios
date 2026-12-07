@@ -345,7 +345,7 @@
       self.generation = generation
       guard player != nil else {
         // No licence: nothing would ever play or fail, so the attach fails, visibly.
-        Self.log.error("No THEOplayer licence: the app gave none and the config carries none")
+        Self.log.error("No THEOplayer licence: the app gave none, the config carries none for iOS, and Info.plist has none")
         callbacks.onError("No THEOplayer licence")
         DispatchQueue.main.async { [weak self] in
           guard let self, !self.disposed else { return }

@@ -8,6 +8,9 @@
   /// play and pause, sound, the LIVE badge, the channel selector, the quality menu with the other
   /// latency's route, the debug button and fullscreen. THEOplayer iOS ships no UI of its own.
   /// Their words are the player's language's (`ControlsMessages`).
+  ///
+  /// While the sound is off, the sound button stays where it is when the rest of the controls
+  /// hide, so viewers see it's off and where to turn it on, as on the web (`theme.ts`).
   @MainActor
   final class ControlsView: UIView {
     struct Actions {
@@ -75,8 +78,7 @@
     /// 1. the time behind live (the grey LIVE says it, and its accessibility label keeps the
     ///    seconds), and the spacing tightens;
     /// 2. the channel's name: its button shows the list icon;
-    /// 3. the quality's AUTO badge: the height alone;
-    /// 4. the fixed buttons narrow to 34 points, with no spacing.
+    /// 3. the fixed buttons narrow to 34 points, with no spacing.
     ///
     /// It starts from 0 whenever the width changes and steps up while the bar overflows, so
     /// nothing is ever drawn over anything else between 320 and 430 points, with or without the
@@ -84,20 +86,19 @@
     private(set) var level = 0 {
       didSet {
         guard level != oldValue else { return }
-        bar.spacing = level >= 4 ? 0 : level >= 1 ? 2 : 4
-        for width in fixedWidths { width.constant = level >= 4 ? 34 : 40 }
+        bar.spacing = level >= 3 ? 0 : level >= 1 ? 2 : 4
+        for width in fixedWidths { width.constant = level >= 3 ? 34 : 40 }
         setLive(lastLive)
         applyChannelTitle()
-        applyQualityTitle()
       }
     }
-    static let maxLevel = 4
+    static let maxLevel = 3
     /// The width the level was found for.
     private var fittedWidth: CGFloat = -1
-    /// The play, mute, debug and fullscreen buttons' widths.
+    /// The play, mute, quality, debug and fullscreen buttons' widths.
     private var fixedWidths: [NSLayoutConstraint] = []
-    /// The quality button's title whole, and with the height alone.
-    private var qualityTitle: (whole: String, short: String)?
+    /// The fixed buttons, icons alone.
+    private var fixedButtons: [UIButton] { [playButton, muteButton, qualityButton, debugButton, fullscreenButton] }
 
     override init(frame: CGRect) {
       super.init(frame: frame)
@@ -112,7 +113,7 @@
         button.tintColor = .white
         button.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
       }
-      for button in [playButton, muteButton, debugButton, fullscreenButton] {
+      for button in fixedButtons {
         let width = button.widthAnchor.constraint(equalToConstant: 40)
         width.isActive = true
         fixedWidths.append(width)
@@ -126,14 +127,23 @@
       muteButton.addAction(UIAction { [weak self] _ in
         guard let self else { return }
         self.muted ? self.actions.unmute() : self.actions.mute()
-        self.scheduleHide()
+        // Alone over the picture, it turns the sound on and brings the rest of the bar back.
+        self.shown ? self.scheduleHide() : self.show(true)
       }, for: .touchUpInside)
+      // A soft shadow while it's alone, so it reads over a bright picture without the gradient.
+      muteButton.layer.shadowColor = UIColor.black.cgColor
+      muteButton.layer.shadowOffset = CGSize(width: 0, height: 1)
+      muteButton.layer.shadowRadius = 3
+      muteButton.layer.shadowOpacity = 0
       liveButton.addAction(UIAction { [weak self] _ in self?.actions.jumpToLive() }, for: .touchUpInside)
       liveButton.titleLabel?.font = .systemFont(ofSize: 13, weight: .bold)
       debugButton.setImage(UIImage(systemName: "info.circle"), for: .normal)
       debugButton.addAction(UIAction { [weak self] _ in self?.actions.debug() }, for: .touchUpInside)
       fullscreenButton.addAction(UIAction { [weak self] _ in self?.actions.fullscreen() }, for: .touchUpInside)
-      for button in [channelButton, qualityButton, coverChannelButton] {
+      // The quality button is an icon alone, as on the web; its accessibility label says what plays.
+      qualityButton.setImage(UIImage(systemName: "gearshape.fill"), for: .normal)
+      qualityButton.showsMenuAsPrimaryAction = true
+      for button in [channelButton, coverChannelButton] {
         button.showsMenuAsPrimaryAction = true
         var style = UIButton.Configuration.plain()
         style.baseForegroundColor = .white
@@ -157,16 +167,15 @@
 
       // Where the bar is narrow, as on a phone held upright, what gives way does so in an order,
       // and each item is cut within its own frame, never drawn over its neighbours: first the
-      // time behind live (LIVE itself stays), then the channel's name. The quality keeps its
-      // label, and the fixed buttons their size.
+      // time behind live (LIVE itself stays), then the channel's name. The fixed buttons keep
+      // their size.
       liveButton.titleLabel?.lineBreakMode = .byTruncatingTail
       liveButton.setContentCompressionResistancePriority(.defaultLow - 3, for: .horizontal)
       channelButton.setContentCompressionResistancePriority(.defaultLow - 2, for: .horizontal)
       // "● LIVE" and "● CANLI" fit in 52 points; a channel button stays big enough to tap.
       liveButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 52).withPriority(.defaultLow - 1).isActive = true
       channelButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).withPriority(.defaultLow - 4).isActive = true
-      qualityButton.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
-      for button in [liveButton, channelButton, qualityButton] { button.clipsToBounds = true }
+      for button in [liveButton, channelButton] { button.clipsToBounds = true }
 
       let spacer = UIView()
       spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -215,19 +224,20 @@
 
     /// What the bar's shown items take side by side, with its spacing.
     private func neededWidth() -> CGFloat {
-      let fixed: [UIView] = [playButton, muteButton, debugButton, fullscreenButton]
+      let fixed = fixedButtons
       let shown = bar.arrangedSubviews.filter { !$0.isHidden }
       let widths = shown.map { view -> CGFloat in
-        if fixed.contains(where: { $0 === view }) { return level >= 4 ? 34 : 40 }
+        if fixed.contains(where: { $0 === view }) { return level >= 3 ? 34 : 40 }
         return max(0, view.intrinsicContentSize.width)
       }
       return widths.reduce(0, +) + bar.spacing * CGFloat(max(0, shown.count - 1))
     }
 
-    /// The bar's buttons take touches; the rest of the view goes to the player beneath.
+    /// The bar's buttons take touches; the rest of the view goes to the player beneath, and so
+    /// does the bar around the sound button while the rest of it is hidden.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
       let hit = super.hitTest(point, with: event)
-      return hit === self ? nil : hit
+      return hit === self || (!shown && hit === bar) ? nil : hit
     }
 
     private var messages: ControlsMessages { ControlsMessages.of(language) }
@@ -246,11 +256,14 @@
     }
 
     func setPlayback(paused: Bool, muted: Bool, canPause: Bool) {
+      let soundChanged = muted != self.muted
       self.paused = paused
       self.muted = muted
       // With live pause off, there's nothing to pause.
       playButton.isHidden = !paused && !canPause
       relabel()
+      // The sound went off or on while the bar was hidden: its button comes back, or goes too.
+      if soundChanged, !shown { applyShown(animated: true) }
     }
 
     func setFullscreen(_ value: Bool) {
@@ -320,12 +333,6 @@
       channelButton.configuration?.image = level >= 2 ? UIImage(systemName: "list.bullet") : nil
     }
 
-    /// The quality button: the height with its AUTO badge where there's room, else the height.
-    private func applyQualityTitle() {
-      guard let qualityTitle else { return }
-      qualityButton.configuration?.title = level >= 3 ? qualityTitle.short : qualityTitle.whole
-    }
-
     /// The quality menu: Auto and each rendition, or, where viewers may choose a route, Auto, then
     /// each route's renditions under its latency's name, low latency first. On HLS a rendition is
     /// a cap, since AVFoundation can't be held to one.
@@ -336,12 +343,9 @@
       let messages = messages
       let label = picked.map { "\($0)p" } ?? messages.auto
       let signature = "\(visible)|\(renditions)|\(picked ?? -1)|\(routes.map { "\($0)" } ?? "-")|\(chosen)|\(language.rawValue)"
-      qualityButton.isHidden = !visible || (routes == nil && renditions.count < 2)
-      let whole = picked == nil && playingHeight != nil ? "\(playingHeight!)p \(messages.autoBadge)" : label
-      let short = picked == nil && playingHeight != nil ? "\(playingHeight!)p" : label
-      if qualityTitle?.whole != whole || qualityTitle?.short != short {
-        qualityTitle = (whole, short)
-        applyQualityTitle()
+      let hidden = !visible || (routes == nil && renditions.count < 2)
+      if qualityButton.isHidden != hidden {
+        qualityButton.isHidden = hidden
         setNeedsLayout()
       }
       qualityButton.accessibilityLabel = "\(messages.quality): \(picked == nil ? "\(messages.auto), " : "")\(playingHeight.map { "\($0)p" } ?? label)"
@@ -383,11 +387,26 @@
 
     func show(_ visible: Bool, animated: Bool = true) {
       shown = visible
-      UIView.animate(withDuration: animated ? 0.2 : 0) {
-        self.bar.alpha = visible ? 1 : 0
-        self.gradient.opacity = visible ? 1 : 0
-      }
+      applyShown(animated: animated)
       if visible { scheduleHide() }
+    }
+
+    /// Whether the sound button stays alone while the rest of the bar is hidden.
+    var soundButtonAlone: Bool { !shown && muted }
+
+    /// The bar as `shown` says: all of it, or none of it but the sound button while the sound is
+    /// off, which keeps its place, without the gradient, in a shadow of its own. The real button
+    /// stays rather than a second one, so it reads and acts as it does in the bar.
+    private func applyShown(animated: Bool) {
+      let alone = soundButtonAlone
+      let shown = shown
+      UIView.animate(withDuration: animated ? 0.2 : 0) {
+        for view in self.bar.arrangedSubviews {
+          view.alpha = shown || (alone && view === self.muteButton) ? 1 : 0
+        }
+        self.gradient.opacity = shown ? 1 : 0
+      }
+      muteButton.layer.shadowOpacity = alone ? 0.6 : 0
     }
 
     /// Hides the bar a few seconds after the last touch while something plays.

@@ -109,7 +109,6 @@
         controls.coverChannelButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
       ])
       overlay.onRetry = { [weak self] in self?.runtime?.dispatch(.retry) }
-      overlay.onUnmute = { [weak self] in self?.adapter?.unmute() }
       let tap = UITapGestureRecognizer(target: self, action: #selector(toggleControls))
       tap.cancelsTouchesInView = false
       videoContainer.addGestureRecognizer(tap)
@@ -141,6 +140,11 @@
 
     // MARK: - Starting
 
+    /// The package a Spine bridge over this view integrates, which its players' session requests
+    /// name for telemetry rather than this library: set before `start`, and kept for the player's
+    /// life. Apps leave it, so their players name this library, even beside a bridge's.
+    @_spi(SpineBridge) public var bridgePackage: String?
+
     /// Starts the player, once: it asks for the config, then plays what it says. On a
     /// customer-grants site, `getGrant` returns each viewer's grant from the app's backend, at the
     /// start and every few minutes after, or nil where it has none; without it, such a site shows
@@ -157,6 +161,9 @@
       let host = options.host
       let embedId = embedId
       let transport = transport
+      // Which player asks, for telemetry: this view's package, fixed for its life, and the device's
+      // ID, read off the main thread on the first session, since it may read and write a file.
+      let packageName = PlayerClient.packageName(bridge: bridgePackage)
       let runtime = Runtime(
         readConfig: { [weak self] etag, timeout in
           let channel = self?.channel
@@ -165,9 +172,12 @@
             transport: transport)
         },
         openSession: { request, timeout, granted in
-          await PlaybackAPI.openSession(
+          let client = await Task.detached { PlayerClient.current(packageName: packageName) }.value
+          // A player disposed meanwhile asks the app for no grant.
+          if Task.isCancelled { return .failed }
+          return await PlaybackAPI.openSession(
             host: host, embedId: embedId, request: request, timeout: timeout, grants: getGrant,
-            transport: transport, granted: granted)
+            transport: transport, client: client, granted: granted)
         },
         adapter: Deferred(view: self), platform: .live,
         render: { [weak self] state in self?.render(state) })
@@ -200,14 +210,23 @@
     /// The adapter, made with the first config: only then are the site's defaults and licence
     /// known. A change of the defaults reaches a viewer when their player next starts.
     private func adapterNow() -> DolbyAdapter? {
-      if let adapter { return adapter }
-      guard !disposed, let options, let config = runtime?.state.config ?? latest?.config else { return nil }
+      guard !disposed, let options, let config = runtime?.state.config ?? latest?.config else {
+        return adapter
+      }
+      // The app's licence, else iOS's from the config, else the config's, else one the app put in
+      // its Info.plist.
+      let license = config.value.iosLicense(app: options.license) {
+        Bundle.main.object(forInfoDictionaryKey: "THEOplayerLicense") as? String
+      }
+      if let adapter {
+        // One made without a licence never plays: make it again once a config, such as the one a
+        // retry reads, carries one.
+        if adapter.player != nil || license == nil { return adapter }
+        adapter.dispose()
+        self.adapter = nil
+      }
       let settings = PlayerSettings.resolve(options.embedSettings, config.value.playerDefaults)
       self.settings = settings
-      // The app's licence, else the config's, else one the app put in its Info.plist.
-      let license =
-        options.license ?? config.value.license
-        ?? (Bundle.main.object(forInfoDictionaryKey: "THEOplayerLicense") as? String)
       let made = DolbyAdapter(
         container: videoContainer, license: license, settings: settings,
         callbacks: DolbyAdapter.Callbacks(
@@ -215,7 +234,8 @@
           onMuted: { [weak self] muted in
             guard let self else { return }
             self.notify(muted: muted)
-            self.renderOverlay()
+            // The sound button follows at once, alone over the picture or in the bar.
+            self.refreshEngineViews()
           },
           onPictureInPicture: { [weak self] active in self?.notify(pictureInPicture: active) },
           onError: { [weak self] error in self?.lastError = error },
@@ -226,7 +246,12 @@
       updateVisibility()
       made.engine?.setViewSize(bounds.size, scale: window?.screen.scale ?? UIScreen.main.scale)
       controls.setDebugButton(settings.debug)
-      if settings.debug {
+      // An adapter made again, once a config carried the licence the first lacked, keeps the panel
+      // it already has.
+      if !settings.debug {
+        debugPanel?.removeFromSuperview()
+        debugPanel = nil
+      } else if debugPanel == nil {
         let panel = DebugPanelView()
         panel.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(panel)
@@ -261,13 +286,9 @@
       // With the first config, even one that plays nothing yet, as off air.
       _ = adapterNow()
       controls.setCovered(covered)
-      renderOverlay()
+      overlay.render(state: state)
       refreshEngineViews()
       notify(status: state.status, problem: state.problem)
-    }
-
-    private func renderOverlay() {
-      overlay.render(state: latest, muted: adapter?.muted ?? true)
     }
 
     private var currentChannel: String? { latest?.config?.value.channelId ?? channel }
@@ -473,7 +494,7 @@
       adapter = nil
       runtime = nil
       videoContainer.subviews.forEach { $0.removeFromSuperview() }
-      overlay.render(state: nil, muted: true)
+      overlay.render(state: nil)
       debugPanel?.removeFromSuperview()
       debugPanel = nil
     }

@@ -24,6 +24,7 @@ public enum Guards {
       && isPlayerDefaults(value["playerDefaults"])
       && isChannels(value["channels"])
       && isLicense(value["license"])
+      && isNativeLicenses(value["nativeLicenses"])
   }
 
   // MARK: - The pieces
@@ -259,5 +260,15 @@ public enum Guards {
   /// THEOplayer's licence for the site's players, or none.
   static func isLicense(_ value: JSONValue?) -> Bool {
     value == nil || value == .null || value?.stringValue != nil
+  }
+
+  /// THEOplayer's licences for an app's native players: both platforms, each a string or null. A
+  /// website's config carries none, and so does one from a server before them.
+  static func isNativeLicenses(_ value: JSONValue?) -> Bool {
+    guard let value, value != .null else { return true }
+    guard value.isRecord else { return false }
+    return ["android", "ios"].allSatisfy { platform in
+      value[platform] == .null || value[platform]?.stringValue != nil
+    }
   }
 }

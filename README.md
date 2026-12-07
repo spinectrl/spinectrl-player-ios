@@ -6,7 +6,7 @@ This repository holds the library's releases: each tag is one. The integration g
 
 ## Install
 
-**Swift Package Manager:** add `https://github.com/spinectrl/spinectrl-player-ios` from version 0.1.2, and the `SpineCtrlPlayer` library to your app target. It brings the Dolby OptiView Player's package with it.
+**Swift Package Manager:** add `https://github.com/spinectrl/spinectrl-player-ios` from version 0.1.3, and the `SpineCtrlPlayer` library to your app target. It brings the Dolby OptiView Player's package with it.
 
 **CocoaPods:** the Dolby OptiView Player's pods are in its own spec repo, so list it first in your `Podfile`:
 
@@ -18,7 +18,7 @@ platform :ios, '15.0'
 
 target 'YourApp' do
   use_frameworks!
-  pod 'SpineCtrlPlayer', :git => 'https://github.com/spinectrl/spinectrl-player-ios.git', :tag => '0.1.2'
+  pod 'SpineCtrlPlayer', :git => 'https://github.com/spinectrl/spinectrl-player-ios.git', :tag => '0.1.3'
 end
 ```
 

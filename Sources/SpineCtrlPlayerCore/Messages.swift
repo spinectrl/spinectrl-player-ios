@@ -50,7 +50,6 @@ public struct ShellMessages: Equatable, Sendable {
   public let unreachableNote: String
   public let stopped: String
   public let tryAgain: String
-  public let unmute: String
   public let misconfigured: String
 
   public func backAt(_ time: String, sameDay: Bool) -> String {
@@ -76,7 +75,6 @@ public struct ShellMessages: Equatable, Sendable {
     unreachableNote: "Check your connection.",
     stopped: "The stream stopped playing",
     tryAgain: "Try again",
-    unmute: "Tap to unmute",
     misconfigured: "This player isn't set up correctly.")
 
   public static let tr = ShellMessages(
@@ -95,7 +93,6 @@ public struct ShellMessages: Equatable, Sendable {
     unreachableNote: "Bağlantınızı kontrol edin.",
     stopped: "Yayın durdu",
     tryAgain: "Tekrar dene",
-    unmute: "Sesi açmak için dokunun",
     misconfigured: "Bu oynatıcı doğru kurulmamış.")
 
   /// "Back at 14:00" ("Yeniden yayında: 14:00"), on the device's clock, with the day when it isn't
@@ -157,7 +154,6 @@ public struct ControlsMessages: Equatable, Sendable {
   public let behindTemplate: String
   public let quality: String
   public let auto: String
-  public let autoBadge: String
   public let lowLatency: String
   public let standardLatency: String
   public let streamInformation: String
@@ -197,7 +193,6 @@ public struct ControlsMessages: Equatable, Sendable {
     behindTemplate: "{seconds} s behind",
     quality: "Quality",
     auto: "Auto",
-    autoBadge: "AUTO",
     lowLatency: "Low latency",
     standardLatency: "Standard latency",
     streamInformation: "Stream information",
@@ -217,7 +212,6 @@ public struct ControlsMessages: Equatable, Sendable {
     behindTemplate: "{seconds} sn geride",
     quality: "Kalite",
     auto: "Otomatik",
-    autoBadge: "OTO",
     lowLatency: "Düşük gecikme",
     standardLatency: "Standart gecikme",
     streamInformation: "Yayın bilgileri",
@@ -252,4 +246,17 @@ public func coversControls(_ state: PlayerState) -> Bool {
   case .loading, .playing, .paused, .disposed:
     return false
   }
+}
+
+extension ShellMessages {
+  /// What the old unmute button said, kept so an app that reads it still compiles.
+  @available(*, deprecated, message: "The player no longer shows it: while muted, its sound button stays in the corner.")
+  public var unmute: String { self == .tr ? "Sesi açmak için dokunun" : "Tap to unmute" }
+}
+
+extension ControlsMessages {
+  /// What the quality button said beside its quality while Auto picked it, kept so an app that
+  /// reads it still compiles.
+  @available(*, deprecated, message: "The quality button is an icon alone.")
+  public var autoBadge: String { self == .tr ? "OTO" : "AUTO" }
 }

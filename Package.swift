@@ -14,7 +14,8 @@ let package = Package(
     .package(url: "https://github.com/THEOplayer/theoplayer-sdk-apple", exact: "11.17.0")
   ],
   targets: [
-    .target(name: "SpineCtrlPlayerCore"),
+    // Its privacy manifest declares the device ID it keeps and sends, for the apps that ship it.
+    .target(name: "SpineCtrlPlayerCore", resources: [.copy("PrivacyInfo.xcprivacy")]),
     .target(
       name: "SpineCtrlPlayer",
       dependencies: [

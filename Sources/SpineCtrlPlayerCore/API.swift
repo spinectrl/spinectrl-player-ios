@@ -173,11 +173,11 @@ public enum PlaybackAPI {
   ]
 
   /// Opens a session for the embed, or renews one: with a grant from `grants` where the site asks
-  /// for one, and none otherwise, calling `granted` once it has the grant. No provider, or none
-  /// from it, is `noGrant`.
+  /// for one, and none otherwise, calling `granted` once it has the grant, and with which player
+  /// asks (`client`), for telemetry. No provider, or none from it, is `noGrant`.
   public static func openSession(
     host: String, embedId: String, request: SessionRequest, timeout: Double,
-    grants: GrantProvider?, transport: HTTPTransport,
+    grants: GrantProvider?, transport: HTTPTransport, client: PlayerClient? = nil,
     granted: @escaping @MainActor () -> Void = {}
   ) async -> SessionResult {
     var grant: String?
@@ -197,6 +197,7 @@ public enum PlaybackAPI {
       request.renew.map { ["session": .string($0)] }
       ?? ["embedId": .string(embedId), "channelId": .string(request.channelId)]
     if let grant { body["grant"] = .string(grant) }
+    if let client { body["client"] = client.json }
     guard let url = URL(string: "\(base(host))\(prefix)\(path)"),
       let data = try? JSONEncoder().encode(JSONValue.object(body))
     else { return .failed }

@@ -5,14 +5,14 @@
   #endif
 
   /// What the player shows over the video, from the reducer's state (spec §3, "Player states"), a
-  /// port of `packages/player-sdk/src/overlay.ts`: the off-air cover, why nothing plays, a retry
-  /// once recovery runs out, and an unmute button while playback started muted. It covers the
-  /// controls exactly when `coversControls` says, and the channel selector moves over it then.
+  /// port of `packages/player-sdk/src/overlay.ts`: the off-air cover, why nothing plays, and a
+  /// retry once recovery runs out. While the sound is off, the control bar's own sound button says
+  /// so (`ControlsView`). It covers the controls exactly when `coversControls` says, and the
+  /// channel selector moves over it then.
   @MainActor
   final class OverlayView: UIView {
     var language: Language = .en
     var onRetry: (() -> Void)?
-    var onUnmute: (() -> Void)?
 
     private let cover = UIView()
     private let stack = UIStackView()
@@ -20,7 +20,6 @@
     private let title = UILabel()
     private let note = UILabel()
     private let retry = UIButton(type: .system)
-    private let unmute = UIButton(type: .system)
 
     override init(frame: CGRect) {
       super.init(frame: frame)
@@ -51,18 +50,6 @@
       for view in [spinner, title, note, retry] as [UIView] { stack.addArrangedSubview(view) }
       stack.setCustomSpacing(16, after: note)
 
-      var unmuteStyle = UIButton.Configuration.filled()
-      unmuteStyle.baseBackgroundColor = UIColor(white: 1, alpha: 0.92)
-      unmuteStyle.baseForegroundColor = .black
-      unmuteStyle.cornerStyle = .capsule
-      unmuteStyle.image = UIImage(systemName: "speaker.slash.fill")
-      unmuteStyle.imagePadding = 6
-      unmuteStyle.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
-      unmute.configuration = unmuteStyle
-      unmute.translatesAutoresizingMaskIntoConstraints = false
-      unmute.addAction(UIAction { [weak self] _ in self?.onUnmute?() }, for: .touchUpInside)
-      addSubview(unmute)
-
       NSLayoutConstraint.activate([
         cover.leadingAnchor.constraint(equalTo: leadingAnchor),
         cover.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -72,15 +59,13 @@
         stack.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
         stack.leadingAnchor.constraint(greaterThanOrEqualTo: cover.leadingAnchor, constant: 24),
         stack.trailingAnchor.constraint(lessThanOrEqualTo: cover.trailingAnchor, constant: -24),
-        unmute.topAnchor.constraint(equalTo: topAnchor, constant: 16),
-        unmute.centerXAnchor.constraint(equalTo: centerXAnchor),
       ])
-      render(state: nil, muted: true)
+      render(state: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// Only the cover and the buttons take touches; the controls under an empty overlay still work.
+    /// Only the cover and its button take touches; the controls under an empty overlay still work.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
       let hit = super.hitTest(point, with: event)
       return hit === self ? nil : hit
@@ -89,7 +74,6 @@
     private func show(_ titleText: String?, note noteText: String? = nil, retry withRetry: Bool = false, spinner spin: Bool = false, dimmed: Bool = false, label: String? = nil) {
       cover.isHidden = false
       cover.backgroundColor = dimmed ? UIColor(white: 0, alpha: 0.4) : .black
-      unmute.isHidden = true
       title.text = titleText
       title.isHidden = titleText == nil
       note.text = noteText
@@ -103,19 +87,11 @@
       cover.accessibilityTraits = .updatesFrequently
     }
 
-    func render(state: PlayerState?, muted: Bool) {
+    func render(state: PlayerState?) {
       let messages = ShellMessages.of(language)
-      guard let state else {
-        cover.isHidden = true
-        unmute.isHidden = true
-        spinner.stopAnimating()
-        return
-      }
-      if !coversControls(state) {
+      guard let state, coversControls(state) else {
         cover.isHidden = true
         spinner.stopAnimating()
-        unmute.isHidden = !(state.status == .playing && muted)
-        unmute.configuration?.title = messages.unmute
         return
       }
       switch state.status {
@@ -152,8 +128,7 @@
 
     /// What the overlay says now, for tests and the sample: the title, the note and the button.
     var shownText: [String] {
-      guard !cover.isHidden || !unmute.isHidden else { return [] }
-      if cover.isHidden { return [unmute.configuration?.title ?? ""] }
+      guard !cover.isHidden else { return [] }
       return [title.isHidden ? nil : title.text, note.isHidden ? nil : note.text,
               retry.isHidden ? nil : retry.configuration?.title].compactMap { $0 }
     }

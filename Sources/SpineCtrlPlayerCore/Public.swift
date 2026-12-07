@@ -63,7 +63,9 @@ public struct SpinePlayerOptions: Equatable, Sendable {
   public var channel: String?
   /// Show the channel selector where the site allows one.
   public var channelSelector: Bool
-  /// The app's THEOplayer licence for iOS; nil to take the one the config carries.
+  /// The app's THEOplayer licence for iOS, which overrides Spine's. Nil, the player takes iOS's
+  /// licence from Spine's config, else `THEOplayerLicense` in the app's Info.plist. Without any,
+  /// nothing plays and the player shows its error.
   public var license: String?
   public var debug: Bool?
   public var latency: LatencyMode?
@@ -160,4 +162,4 @@ public struct PlayerDiagnostics: Equatable, Sendable {
 }
 
 /// This library's release, which diagnostics name.
-public let spinePlayerRelease = "0.1.2"
+public let spinePlayerRelease = "0.1.3"
